@@ -247,7 +247,7 @@ body {
     position: relative;
     width: 100%;
     height: 480px;
-    background-image: url("images/Background-image.png");
+    background-image: url("/images/Background-image.png");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
