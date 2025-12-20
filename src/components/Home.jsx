@@ -8,6 +8,7 @@ import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import Footer from "./Footer";
 import { BookingSection, BlogSection } from "./BookingSection";
 import PopularBrands from "./PopularBrands";
+import CategoriesSection from "./CategoriesSection";
 
 
 
@@ -21,8 +22,7 @@ const HeaderDesign = () => {
 
   return (
     <>
-      <Header />
-
+<Header />
       <div className="container2">
         <div className="content2">
           <div className="title">
@@ -89,6 +89,7 @@ const HeaderDesign = () => {
       </div>
 
 <BookingSection />
+ <CategoriesSection />
 <BlogSection />
 <PopularBrands />
       <Footer />

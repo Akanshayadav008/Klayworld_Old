@@ -1,0 +1,42 @@
+.categories-section {
+  width: 100%;
+  padding: 40px 0;
+  background-color: #f9f9f9;
+}
+
+.categories-container {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr); /* 3 columns */
+  gap: 20px; /* space between items */
+  justify-items: center;
+  align-items: start;
+  text-align: center;
+  max-width: 900px; /* optional: centers the grid nicely */
+  margin: 0 auto;
+}
+
+.category-item {
+  width: 100%;
+  max-width: 250px; /* optional: control image size */
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: pointer;
+}
+
+.category-item img {
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  transition: transform 0.3s ease;
+}
+
+.category-item img:hover {
+  transform: scale(1.05);
+}
+
+.category-item p {
+  margin-top: 10px;
+  font-size: 16px;
+  text-align: left;
+  color: #333;
+  font-weight: 500;
+}

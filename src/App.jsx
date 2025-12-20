@@ -17,6 +17,7 @@ import Search from "./components/ProductSearchPage";
 import AddToGallery from "./components/AddToGallery";
 import DeliveryAddress from "./components/DeliveryAddress";
 import OrderSuccess from "./components/OrderSuccess";
+import Tag from "./components/Tag";
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/admin" element={<AdminProductPage />} />
+          <Route path="/tag/:tag" element={<Tag />} />
           <Route path="/search" element={<ProductSearch />} />
           <Route path="/product-details" element={<ProductDetails />} />
           <Route path="/ImageSearch" element={<ImageSearch />} />

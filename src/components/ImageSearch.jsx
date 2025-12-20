@@ -20,6 +20,9 @@ const ImageSearch = () => {
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState([]);
   const [finishes, setFinishes] = useState([]);
+  const [brands, setBrands] = useState([]);
+  const [filterBrand, setFilterBrand] = useState("");
+
 
 
   // Filter input state
@@ -30,13 +33,15 @@ const ImageSearch = () => {
   const [filterMax, setFilterMax] = useState("");
 
 
+
   // Applied filters
   const [appliedFilters, setAppliedFilters] = useState({
     category: "",
     finish: "",
     size: "",
     min: "",
-    max: ""
+    max: "",
+    brand: ""
   });
 
 
@@ -53,6 +58,37 @@ const ImageSearch = () => {
     const storedResults = sessionStorage.getItem("searchResults");
     if (storedResults) setSearchResults(JSON.parse(storedResults));
   }, []);
+
+  useEffect(() => {
+    const fetchBrands = async () => {
+      try {
+        const brandRef = collection(db, collectionName);
+        const snapshot = await getDocs(brandRef);
+        const uniqueBrands = new Set();
+
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+
+          let brandData = data.Brand;
+
+          // ✅ Normalize Brand to always be an array
+          if (Array.isArray(brandData)) {
+            brandData.forEach((brand) => uniqueBrands.add(brand));
+          }
+          else if (typeof brandData === "string") {
+            uniqueBrands.add(brandData);
+          }
+        });
+
+        setBrands(Array.from(uniqueBrands));
+      } catch (error) {
+        console.error("Error fetching brands:", error);
+      }
+    };
+
+    fetchBrands();
+  }, []);
+
 
 
   // Fetch categories from Firestore on component mount
@@ -172,7 +208,7 @@ const ImageSearch = () => {
   const handleImageLoad = (e) => {
     const img = e.target;
     const container = img.parentElement;
-   
+
     // Set container dimensions
     container.style.width = "160px";
     container.style.height = "130px";
@@ -208,40 +244,68 @@ const ImageSearch = () => {
 
 
   // Filter the results based on user-applied filters
-  const filteredResults = searchResults.filter((match) => {
-    // Handle category: if array, join into a string
-    const categoryString = Array.isArray(match.category)
-      ? match.category.join(" ")
-      : (match.category || "N/A");
-    const finishString = Array.isArray(match.finish)
-      ? match.finish.join(" ")
-      : (match.finish || "N/A");
+ const filteredResults = searchResults.filter((match) => {
+  // Handle category: if array, join into a string
+  const categoryString = Array.isArray(match.category)
+    ? match.category.join(" ")
+    : (match.category || "N/A");
+  const finishString = Array.isArray(match.finish)
+    ? match.finish.join(" ")
+    : (match.finish || "N/A");
 
+  const category = categoryString.toLowerCase();
+  const finish = finishString.toLowerCase();
+  const sizes = Array.isArray(match.sizes)
+    ? match.sizes.map((s) => cleanSize(s.toLowerCase()))
+    : [];
+  const price = parseFloat(match.price) || 0;
 
-    const category = categoryString.toLowerCase();
-    const finish = finishString.toLowerCase();
-    const sizes = Array.isArray(match.sizes)
-      ? match.sizes.map((s) => cleanSize(s.toLowerCase()))
-      : [];
-    const price = parseFloat(match.price) || 0;
+  // 🔧 Brand handling – more robust
+  const rawBrand = match.Brand ?? match.brand ?? ""; // support Brand or brand
+  let brandTokens = [];
 
+  if (Array.isArray(rawBrand)) {
+    brandTokens = rawBrand
+      .map((b) => String(b).trim().toLowerCase())
+      .filter(Boolean);
+  } else if (typeof rawBrand === "string") {
+    brandTokens = rawBrand
+      .split(",")                       // support comma-separated
+      .map((b) => b.trim().toLowerCase())
+      .filter(Boolean);
+  }
 
-    const matchesCategory =
-      appliedFilters.category === "" ||
-      category.includes(appliedFilters.category.toLowerCase());
-    const matchesFinish =
-      appliedFilters.finish === "" ||
-      finish.includes(appliedFilters.finish.toLowerCase());
-    const matchesSize =
-      appliedFilters.size === "" ||
-      sizes.includes(cleanSize(appliedFilters.size.toLowerCase()));
-    const minPrice = appliedFilters.min ? parseFloat(appliedFilters.min) : 0;
-    const maxPrice = appliedFilters.max ? parseFloat(appliedFilters.max) : Infinity;
-    const matchesPrice = price >= minPrice && price <= maxPrice;
+  const appliedBrand = (appliedFilters.brand || "").trim().toLowerCase();
 
+  const matchesCategory =
+    appliedFilters.category === "" ||
+    category.includes(appliedFilters.category.toLowerCase());
 
-    return matchesCategory && matchesFinish && matchesSize && matchesPrice;
-  });
+  const matchesFinish =
+    appliedFilters.finish === "" ||
+    finish.includes(appliedFilters.finish.toLowerCase());
+
+  const matchesSize =
+    appliedFilters.size === "" ||
+    sizes.includes(cleanSize(appliedFilters.size.toLowerCase()));
+
+  const matchesBrand =
+    appliedBrand === "" ||
+    brandTokens.some((b) => b === appliedBrand);   // ✅ exact match on tokens
+
+  const minPrice = appliedFilters.min ? parseFloat(appliedFilters.min) : 0;
+  const maxPrice = appliedFilters.max ? parseFloat(appliedFilters.max) : Infinity;
+  const matchesPrice = price >= minPrice && price <= maxPrice;
+
+  return (
+    matchesCategory &&
+    matchesFinish &&
+    matchesSize &&
+    matchesPrice &&
+    matchesBrand
+  );
+});
+
 
 
   // Apply filters
@@ -252,6 +316,7 @@ const ImageSearch = () => {
       size: filterSize,
       min: filterMin,
       max: filterMax,
+      brand: filterBrand
     });
   };
 
@@ -343,6 +408,7 @@ const ImageSearch = () => {
                     <option value="texture">Texture</option>
                     <option value="color">Color</option>
                   </select>
+                  
                   <button className="search_button" type="submit">
                     Search
                   </button>
@@ -368,7 +434,7 @@ const ImageSearch = () => {
               >
                 <h2>Search Results</h2>
                 <img
-                  src="/static/filter.svg"
+                  src="images/filter.svg"
                   style={{ height: "22px", cursor: "pointer" }}
                   alt="Filter Icon"
                   onClick={() => setFilterVisible(!filterVisible)}
@@ -452,6 +518,18 @@ const ImageSearch = () => {
                       <option value="200x1200">200x1200</option>
                     </optgroup>
                   </select>
+                  <select
+                    id="filterBrand"
+                    value={filterBrand}
+                    onChange={(e) => setFilterBrand(e.target.value)}
+                  >
+                    <option value="">All Brands</option>
+                    {brands.map((brand, index) => (
+                      <option key={index} value={brand}>
+                        {brand}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="number"
                     id="filterMin"
@@ -482,10 +560,10 @@ const ImageSearch = () => {
                 {filteredResults.length > 0 ? (
                   filteredResults.map((match, index) => (
                     <a
-                    key={index}
-                    href={`product-details?id=${match.product_id}`}
-                    className="result-card"
-                  >
+                      key={index}
+                      href={`product-details?id=${match.product_id}`}
+                      className="result-card"
+                    >
                       {/* Container to force a fixed size: 160x130 */}
                       <div
                         style={{
@@ -493,14 +571,14 @@ const ImageSearch = () => {
                           width: "160px",
                           height: "130px",
                           overflow: "hidden",
-                          borderRadius:"10px",
+                          borderRadius: "10px",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          margin:"auto"
+                          margin: "auto"
                         }}
                       >
-                        
+
                         <img
                           src={`https://converter.klayworld.com/convertToWebP?url=${encodeURIComponent(match.tileImage)}`}
                           alt={match.name}
@@ -513,7 +591,7 @@ const ImageSearch = () => {
                             boxShadow: "0 0 10px 0 rgba(0, 0, 0, 0.5)",
                             transition: "all 0.3s ease",
                             cursor: "pointer",
-                           
+
                           }}
                         />
                       </div>

@@ -590,3 +590,81 @@ line-height: normal;
     font-weight:600;
  
   }
+
+  /* FULLSCREEN IMAGE FIX */
+.fullscreen-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.95);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999 !important; /* <--- FIX */
+}
+
+.fullscreen-content {
+  position: relative;
+  max-width: 95vw;
+  max-height: 95vh;
+}
+
+.fullscreen-image {
+  width: auto;
+  max-width: 95vw;
+  max-height: 95vh;
+  border-radius: 12px;
+}
+
+.close-fullscreen {
+  position: absolute;
+  top: -50px;
+  right: 0;
+  background: white;
+  border: none;
+  font-size: 30px;
+  font-weight: bold;
+  border-radius: 50%;
+  width: 45px;
+  height: 45px;
+  cursor: pointer;
+  z-index: 10000;
+}
+/* ensure overlay above all */
+.popup-overlay {
+  position: fixed;
+  inset: 0;                      /* shorthand for top/right/bottom/left */
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2147483647;          /* extremely high */
+}
+
+/* popup box above overlay (optional) */
+.popup-box {
+  background: #fff;
+  padding: 25px;
+  border-radius: 12px;
+  width: 350px;
+  text-align: center;
+  z-index: 2147483648;          /* even higher */
+}
+
+.popup-box input {
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+
+.popup-box button {
+  padding: 10px 15px;
+  background: black;
+  color: white;
+  border-radius: 8px;
+  margin-top: 8px;
+}

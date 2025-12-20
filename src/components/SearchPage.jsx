@@ -31,6 +31,7 @@ const ProductSearch = () => {
 
   const [selectedCategories, setSelectedCategories] = useState(new Set());
   const [selectedFinish, setSelectedFinish] = useState("");
+  const [selectedBrand, setSelectedBrand] = useState(""); // NEW: selected brand
   const [minPrice, setMinPrice] = useState(0);
   const [maxPrice, setMaxPrice] = useState(Infinity);
   const [selectedSize, setSelectedSize] = useState("");
@@ -48,6 +49,7 @@ const ProductSearch = () => {
   // Options for filters (populated from products)
   const [categoryOptions, setCategoryOptions] = useState([]);
   const [finishOptions, setFinishOptions] = useState([]);
+  const [brandOptions, setBrandOptions] = useState([]); // NEW: brand options
 
   // For size filtering: maintain the size sub-category and size options
   const [sizeCategories, setSizeCategories] = useState([]);
@@ -63,6 +65,7 @@ const ProductSearch = () => {
         activeQuery,
         selectedCategories: Array.from(selectedCategories),
         selectedFinish,
+        selectedBrand, // persist brand
         selectedSize,
         minPrice,
         maxPrice: Number.isFinite(maxPrice) ? maxPrice : null,
@@ -278,6 +281,7 @@ const ProductSearch = () => {
       setActiveQuery(restored.activeQuery || "");
       setSelectedCategories(restored.selectedCategories || new Set());
       setSelectedFinish(restored.selectedFinish || "");
+      setSelectedBrand(restored.selectedBrand || ""); // restore brand
       setSelectedSize(restored.selectedSize || "");
       setMinPrice(restored.minPrice ?? 0);
       setMaxPrice(restored.maxPrice ?? Infinity);
@@ -327,10 +331,12 @@ const ProductSearch = () => {
   }, [products]);
   // ============================================================================
 
-  // Update category and finish options when products change
+  // Update category, finish and brand options when products change
   useEffect(() => {
     const categories = new Set();
     const finishes = new Set();
+    const brands = new Set();
+
     products.forEach((product) => {
       if (product.category && Array.isArray(product.category)) {
         product.category.forEach((cat) => categories.add(cat));
@@ -343,9 +349,28 @@ const ProductSearch = () => {
           .map((f) => f.trim())
           .forEach((f) => finishes.add(f));
       }
+
+      // NEW: collect brands (handle array or string)
+      if (Array.isArray(product.Brand)) {
+        product.Brand.forEach((b) => {
+          if (b && typeof b === "string") brands.add(b.trim());
+        });
+      } else if (typeof product.Brand === "string" && product.Brand.trim()) {
+        product.Brand.split(",").forEach((b) => brands.add(b.trim()));
+      } else if (product.Brand && typeof product.Brand === "object") {
+        // sometimes brand may be stored as objects in some setups
+        try {
+          const vals = Object.values(product.Brand);
+          vals.forEach((v) => {
+            if (typeof v === "string") brands.add(v.trim());
+          });
+        } catch {}
+      }
     });
+
     setCategoryOptions(Array.from(categories).sort());
     setFinishOptions(Array.from(finishes).sort());
+    setBrandOptions(Array.from(brands).sort()); // NEW
   }, [products]);
 
   // Delay showing the "No results." message after 10 seconds if filteredProducts is still empty
@@ -442,6 +467,11 @@ const ProductSearch = () => {
     setSelectedFinish(e.target.value);
   };
 
+  // NEW: update brand filter
+  const updateBrandFilter = (e) => {
+    setSelectedBrand(e.target.value);
+  };
+
   // Normalize and update size filter.
   const normalizeSize = (size) => {
     if (!size) return "";
@@ -456,6 +486,7 @@ const ProductSearch = () => {
   const resetFilters = () => {
     setSelectedCategories(new Set());
     setSelectedFinish("");
+    setSelectedBrand(""); // reset brand
     setSelectedSize("");
     setMinPrice(0);
     setMaxPrice(Infinity);
@@ -508,7 +539,7 @@ const ProductSearch = () => {
       return;
     }
 
-    // Apply additional filters: category, finish, size, and price.
+    // Apply additional filters: category, finish, size, price, brand (brand added).
     const filteredByCategory = topMatches.filter(
       (product) =>
         selectedCategories.size === 0 ||
@@ -528,7 +559,25 @@ const ProductSearch = () => {
       return productFinishes.includes(selectedFinish.toLowerCase());
     });
 
-    const filteredBySize = filteredByFinish.filter((product) => {
+    // NEW: filter by brand
+    const filteredByBrand = filteredByFinish.filter((product) => {
+      if (!selectedBrand) return true;
+      // product.Brand may be array or string
+      if (Array.isArray(product.Brand)) {
+        return product.Brand.some(
+          (b) => String(b).trim().toLowerCase() === selectedBrand.toLowerCase()
+        );
+      } else if (typeof product.Brand === "string") {
+        // comma-separated or single
+        return product.Brand
+          .split(",")
+          .map((b) => b.trim().toLowerCase())
+          .includes(selectedBrand.toLowerCase());
+      }
+      return false;
+    });
+
+    const filteredBySize = filteredByBrand.filter((product) => {
       if (!selectedSize) return true;
       let productSizes = [];
       if (Array.isArray(product.variation)) {
@@ -566,7 +615,7 @@ const ProductSearch = () => {
       searchProducts();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCategories, selectedFinish, selectedSize]);
+  }, [selectedCategories, selectedFinish, selectedSize, selectedBrand]); // added selectedBrand
 
   // ======== ADD: Persist state whenever there is an active query ========
   useEffect(() => {
@@ -579,6 +628,7 @@ const ProductSearch = () => {
     activeQuery,
     selectedCategories,
     selectedFinish,
+    selectedBrand, // persist when brand changes
     selectedSize,
     minPrice,
     maxPrice,
@@ -586,29 +636,13 @@ const ProductSearch = () => {
   ]);
   // =====================================================================
 
-  // Pagination calculations
-  const indexOfLastProduct = currentPage * productsPerPage;
-  const indexOfFirstProduct = indexOfLastProduct - productsPerPage;
-  const currentProducts = filteredProducts.slice(
-    indexOfFirstProduct,
-    indexOfLastProduct
-  );
-
-  const prevPage = () => {
-    if (currentPage > 1) setCurrentPage(currentPage - 1);
-  };
-
-  const nextPage = () => {
-    if (currentPage * productsPerPage < filteredProducts.length)
-      setCurrentPage(currentPage + 1);
-  };
-
-  // Show pagination only if a search has been performed and there are enough results.
-  const showPagination =
-    activeQuery !== "" && filteredProducts.length > productsPerPage;
+  // ⬇️⬇️ CHANGED: remove pagination slicing and show all filtered products
+  const currentProducts = filteredProducts;
+  // =====================================================================
 
   return (
     <>
+    <Header />
       <div className="container-search">
         <div className="containerbox">
           {/* Left Column – Filters */}
@@ -683,6 +717,22 @@ const ProductSearch = () => {
               </select>
             </div>
 
+            {/* NEW: Brand Filter */}
+            <div id="brandFilterContainer" style={{ marginTop: "10px" }}>
+              <select
+                id="brandDropdown"
+                value={selectedBrand}
+                onChange={updateBrandFilter}
+              >
+                <option value="">All Brands</option>
+                {brandOptions.map((brand) => (
+                  <option key={brand} value={brand}>
+                    {brand}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Size Filter */}
             <div id="sizeFilterContainer">
               <select
@@ -696,11 +746,13 @@ const ProductSearch = () => {
                     Object.values(sizeFiltersSorted).forEach((arr) =>
                       arr.forEach((size) => allSizesSet.add(size))
                     );
-                    const allSizesArray = Array.from(allSizesSet).sort((a, b) => {
-                      const [w1, h1] = a.split("x").map(Number);
-                      const [w2, h2] = b.split("x").map(Number);
-                      return w1 * h1 - w2 * h2;
-                    });
+                    const allSizesArray = Array.from(allSizesSet).sort(
+                      (a, b) => {
+                        const [w1, h1] = a.split("x").map(Number);
+                        const [w2, h2] = b.split("x").map(Number);
+                        return w1 * h1 - w2 * h1;
+                      }
+                    );
                     setSizeOptions(allSizesArray);
                   }
                 }}
@@ -733,9 +785,7 @@ const ProductSearch = () => {
                 id="minPriceInput"
                 placeholder="Min Price"
                 value={minPrice === 0 ? "" : minPrice}
-                onChange={(e) =>
-                  setMinPrice(parseFloat(e.target.value) || 0)
-                }
+                onChange={(e) => setMinPrice(parseFloat(e.target.value) || 0)}
               />
               <input
                 type="number"
@@ -866,24 +916,7 @@ const ProductSearch = () => {
               </>
             )}
 
-            {/* Pagination buttons always at the bottom */}
-            {showPagination && (
-              <div
-                className="pagination"
-                style={{ marginTop: "auto", paddingTop: "10px" }}
-              >
-                <button id="prevPage" onClick={prevPage} disabled={currentPage === 1}>
-                  Previous
-                </button>
-                <button
-                  id="nextPage"
-                  onClick={nextPage}
-                  disabled={currentPage * productsPerPage >= filteredProducts.length}
-                >
-                  Next
-                </button>
-              </div>
-            )}
+            {/* ⬇️ Pagination removed as requested (no buttons shown) */}
           </div>
         </div>
       </div>
